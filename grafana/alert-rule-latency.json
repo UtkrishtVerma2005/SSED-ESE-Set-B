@@ -1,0 +1,53 @@
+{
+  "orgId": 1,
+  "folder": "Food Ordering",
+  "ruleGroup": "food-ordering-latency-alerts",
+  "interval": "30s",
+  "uid": "food-ordering-p95-latency-high",
+  "title": "High P95 HTTP Response Latency (> 1s for 2m)",
+  "condition": "B",
+  "for": "2m",
+  "noDataState": "OK",
+  "execErrState": "OK",
+  "data": [
+    {
+      "refId": "A",
+      "relativeTimeRange": { "from": 120, "to": 0 },
+      "datasourceUid": "prometheus",
+      "model": {
+        "editorMode": "code",
+        "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~\"/health|/actuator.*\"}[2m]))) and (sum(rate(http_server_requests_seconds_count{uri!~\"/health|/actuator.*\"}[2m])) >= 0.05)",
+        "instant": true,
+        "refId": "A"
+      }
+    },
+    {
+      "refId": "B",
+      "relativeTimeRange": { "from": 120, "to": 0 },
+      "datasourceUid": "__expr__",
+      "model": {
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+          {
+            "type": "query",
+            "evaluator": { "type": "gt", "params": [1] },
+            "operator": { "type": "and" },
+            "reducer": { "type": "last", "params": [] },
+            "query": { "params": ["B"] }
+          }
+        ],
+        "refId": "B"
+      }
+    }
+  ],
+  "annotations": {
+    "summary": "95th percentile HTTP response latency exceeded 1s for 2 consecutive minutes",
+    "description": "Minimum-traffic guard (>= 0.05 req/s) + noDataState=OK prevents false alerts when there are no API requests."
+  },
+  "labels": {
+    "severity": "critical",
+    "service": "food-ordering-backend",
+    "namespace": "food-ordering"
+  }
+}

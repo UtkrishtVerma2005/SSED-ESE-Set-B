@@ -1,0 +1,61 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: food-ordering-latency-alerts
+    folder: Food Ordering
+    interval: 30s
+    rules:
+      - uid: food-ordering-p95-latency-high
+        title: High P95 HTTP Response Latency (> 1s for 2m)
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~"/health|/actuator.*"}[2m]))) and (sum(rate(http_server_requests_seconds_count{uri!~"/health|/actuator.*"}[2m])) >= 0.05)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        noDataState: OK
+        execErrState: OK
+        for: 2m
+        annotations:
+          summary: "95th percentile HTTP response latency exceeded 1s for 2 consecutive minutes"
+          description: "Food Ordering API p95 response latency is above 1 second with sustained request traffic (>= 0.05 req/s). Idle/zero-traffic periods return NoData -> OK to prevent false alerts."
+        labels:
+          severity: critical
+          service: food-ordering-backend
+          namespace: food-ordering
